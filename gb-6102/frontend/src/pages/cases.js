@@ -2,6 +2,7 @@ import { api } from "../api/workbench.js";
 import { errorText, field } from "../components/common/fields.js";
 import { empty, pageHeading, section } from "../components/common/panel.js";
 import { table } from "../components/common/table.js";
+import { ErrataStates } from "../constants/states.js";
 import { submit } from "../hooks/submit.js";
 import { navigate } from "../router/router.js";
 import { el } from "../utils/dom.js";
@@ -15,6 +16,33 @@ function queueForm(config, selected) {
   submit(form, async values => {
     const run = await api.enqueue(selected.id, {parameter: Number(values.get("parameter"))});
     navigate(`runs/${run.id}`);
+  });
+  return form;
+}
+
+function backfillForm(selected) {
+  const note = errorText();
+  const result = el("div", {class: "stack", "data-testid": "backfill-result"});
+  const form = el("form", {class: "queue-form"},
+    field("补录勘误（JSON 数组）", el("textarea", {
+      name: "records", spellcheck: "false", required: true, rows: 6,
+      placeholder: '[{"seq":350,"issue_date":"2026-11-18","chart":"CN-12311","notice":"补录原件","revokes":null}]',
+    }), "同号同文重复提交只入库一次；同号不同文会被拒绝。"),
+    el("button", {type: "submit"}, "补录并重判"), note, result);
+  submit(form, async values => {
+    let records;
+    try {
+      records = JSON.parse(values.get("records"));
+    } catch {
+      throw new Error("补录 JSON 无法解析，请检查括号、引号和逗号");
+    }
+    const outcome = await api.backfill(selected.id, {records});
+    const verdicts = Object.entries(outcome.verdicts);
+    result.replaceChildren(
+      el("p", {}, `新收录 ${outcome.inserted.length} 条，重复 ${outcome.unchanged.length} 条，重判 ${outcome.rejudged.length} 条。`),
+      ...verdicts.map(([seq, verdict]) => el("div", {class: "explanation"},
+        el("span", {class: `status state-${verdict.status}`}, ErrataStates[verdict.status] || verdict.label),
+        el("strong", {}, `#${seq}`), el("p", {}, verdict.reason))));
   });
   return form;
 }
@@ -53,6 +81,7 @@ export async function casesPage(config, user, route) {
     el("div", {class: "split case-split"},
       section(selected ? selected.title : "等待选择资料", selected ?
         [el("p", {}, selected.description), operator ? queueForm(config, selected) : empty("当前账号可查看此资料。"),
+          operator ? el("details", {open: true}, el("summary", {}, "补录原件并沿引用重判"), backfillForm(selected)) : null,
           el("details", {}, el("summary", {}, "查看业务数据"), el("pre", {}, JSON.stringify(selected.payload, null, 2)))] :
         empty("先登记一条资料，再提交执行。")),
       operator ? section("登记新资料", registration(config, selected)) : null));

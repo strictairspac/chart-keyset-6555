@@ -25,7 +25,10 @@ def service_one():
             return False
         payload = db.scalar(select(cases.c.payload).where(cases.c.id == task["case_id"]))
         try:
-            result = scenario.run(payload, task["parameter"], db)
+            # The batch reads the register and adjudicates the whole chain inside this
+            # one transaction: concurrent backfills are seen either fully before or
+            # fully after their commit, never half-way.
+            result = scenario.run(payload, task["parameter"], db, scope=f"case:{task['case_id']}")
             output = {"status": JobState.DONE, "result": result, "digest": content_digest(result)}
         except Exception as exc:
             # Let the failed database transaction roll back before persisting the error.

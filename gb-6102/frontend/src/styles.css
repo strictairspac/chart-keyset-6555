@@ -115,3 +115,12 @@ td a[aria-current=true] { font-weight: 750; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.state-valid { color: var(--accent); }
+.state-revoked { color: var(--signal); }
+.state-suspended { color: var(--muted); }
+.state-cycle { color: var(--signal); }
+.state-restored { color: var(--accent); }
+.explanation { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem .6rem; align-items: center; border-top: 1px solid var(--rule); padding-top: .55rem; }
+.explanation p { grid-column: 1 / -1; color: var(--muted); overflow-wrap: anywhere; }
+.acceptance-page { display: grid; gap: .4rem; }
+.acceptance-page + .acceptance-page { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
